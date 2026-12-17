@@ -199,7 +199,22 @@ class MainGatewayHandler(SimpleHTTPRequestHandler):
         return '%' not in path and path in self.PUBLIC_ASSETS
 
 
+    def do_HEAD(self):
+        from mobile_preview_web import is_preview, serve
+        if is_preview(self.path):
+            if not _host_allowed(self.headers.get('Host')):
+                self.send_error(403)
+                return
+            return serve(self,head=True)
+        return super().do_HEAD()
+
     def do_GET(self):
+        from mobile_preview_web import is_preview, serve
+        if is_preview(self.path):
+            if not _host_allowed(self.headers.get('Host')):
+                self.send_error(403)
+                return
+            return serve(self)
         if not _host_allowed(self.headers.get('Host')):
             self.send_error(403, 'Forbidden')
             return
@@ -337,6 +352,13 @@ class MainGatewayHandler(SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
+        from mobile_preview_web import is_preview
+        if is_preview(self.path):
+            self.send_response(405)
+            self.send_header('Allow','GET, HEAD')
+            self.send_header('Content-Length','0')
+            self.end_headers()
+            return
         # 127.0.0.1 / localhost loopback policy is implemented by _host_allowed.
         if not _host_allowed(self.headers.get('Host')):
             self._send_json({'status':'error','message':'不允许的主机'},403)
